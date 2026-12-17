@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hold Out</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#f2ede2;--card:#fbf8f1;--ink:#16130f;--muted:#6f675a;--rule:#cfc6b4;
+  --red:#b3261e;--blue:#1f3a5f;--green:#2e6b45;--gold:#b8892b;
+  --serif:"Playfair Display",Georgia,"Times New Roman",serif;
+  --sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --ease:cubic-bezier(.2,.8,.2,1);
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--paper);color:var(--ink);font:18px/1.5 var(--sans);
+  background-image:radial-gradient(rgba(0,0,0,.035) 1px,transparent 1px);background-size:4px 4px;transition:background-color .6s}
+h1,h2,.serif{font-family:var(--serif);font-weight:900;letter-spacing:-.01em}
+.kicker{font:800 13px/1 var(--sans);letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+button{font:700 18px var(--sans);cursor:pointer;border:0;border-radius:10px;padding:.75em 1.3em;background:var(--ink);color:var(--paper);
+  transition:transform .15s var(--ease),box-shadow .15s,background .15s;box-shadow:0 6px 16px -8px rgba(0,0,0,.5)}
+button:hover{transform:translateY(-2px)}
+button:active{transform:translateY(1px) scale(.98)}
+button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+button.red{background:var(--red)}
+input{font:600 18px var(--sans);padding:.75em .9em;border:2px solid var(--ink);border-radius:10px;width:100%;background:#fff;outline:none;transition:box-shadow .15s}
+input:focus{box-shadow:0 0 0 4px rgba(31,58,95,.2)}
+.err{color:var(--red);font-weight:700;min-height:1.4em;font-size:15px}
+.mini{font-size:14px;color:var(--muted)}
+/* entrance animations */
+.in{opacity:0;animation:up .7s var(--ease) forwards;animation-delay:calc(var(--i,0)*110ms)}
+@keyframes up{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@keyframes pop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.08);opacity:1}100%{transform:scale(1)}}
+@keyframes stamp{0%{transform:scale(2.2);opacity:0}60%{transform:scale(.96);opacity:1}100%{transform:scale(1);opacity:1}}
+@keyframes stampR{0%{transform:scale(2.4) rotate(-16deg);opacity:0}60%{transform:scale(.95) rotate(-8deg);opacity:1}100%{transform:scale(1) rotate(-8deg);opacity:1}}
+@keyframes shake{0%,100%{transform:none}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+@keyframes flash{0%{box-shadow:0 0 0 0 rgba(179,38,30,.7)}100%{box-shadow:0 0 0 14px rgba(179,38,30,0)}}
+@keyframes glow{0%{box-shadow:0 0 0 0 rgba(46,107,69,.7)}100%{box-shadow:0 0 0 14px rgba(46,107,69,0)}}
+@keyframes pulse{50%{transform:scale(1.08)}}
+@keyframes print{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes slideL{from{opacity:0;transform:translateX(-30px)}to{opacity:1;transform:none}}
+@keyframes rise{from{opacity:0;transform:translateY(40px) scale(.98)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-delay:0ms!important;transition:none!important}}
+/* masthead */
+.mast{display:flex;align-items:center;gap:22px;padding:14px 28px;border-bottom:3px double var(--ink);background:var(--paper);position:sticky;top:0;z-index:4}
+.mast .name{font:900 26px/1 var(--serif);letter-spacing:.04em;white-space:nowrap}
+.mast .meta{font-size:14px;color:var(--muted);font-weight:600;white-space:nowrap}
+.union{flex:1;display:flex;align-items:center;gap:12px;min-width:200px}
+.union .lbl{font:800 12px var(--sans);letter-spacing:.16em;text-transform:uppercase;white-space:nowrap}
+.meter{flex:1;height:14px;background:#ded6c5;border-radius:8px;overflow:hidden;position:relative}
+.meter i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,var(--red),var(--gold) 50%,var(--green));transition:width 1.2s var(--ease);border-radius:8px}
+.meter.dead i{background:var(--ink)}
+.union .num{font:900 22px var(--serif);min-width:2.2em;text-align:right}
+.union.hit .meter{animation:shake .5s,flash 1s}
+.union.heal .meter{animation:glow 1s}
+.dead-banner{background:var(--ink);color:var(--paper);text-align:center;font-weight:700;padding:8px;font-size:15px;letter-spacing:.04em;animation:up .5s var(--ease)}
+/* layout */
+.wrap{max-width:1240px;margin:0 auto;padding:30px 32px 110px}
+.row{display:flex;gap:24px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.tag{display:inline-block;font:800 12px var(--sans);letter-spacing:.18em;text-transform:uppercase;padding:6px 10px;border:2px solid var(--ink);border-radius:4px}
+.tag.now{background:var(--red);border-color:var(--red);color:#fff}
+.h-title{font-size:58px;line-height:1;margin:12px 0}
+.setup{font-size:24px;max-width:1000px;margin:0 0 6px;color:#2a251e}
+.q{font:900 36px/1.15 var(--serif);margin:14px 0}
+/* landing */
+.landing{max-width:520px;margin:0 auto;padding:8vh 22px 40px;text-align:center}
+.logo{font:900 96px/0.9 var(--serif);letter-spacing:-.02em;margin:10px 0 6px}
+.logo span{color:var(--red)}
+.tagline{font-size:18px;color:var(--muted);margin:0 0 30px}
+.joinbox{display:grid;gap:12px;text-align:left}
+#jcode{text-transform:uppercase;letter-spacing:.4em;text-align:center;font:900 32px var(--serif)}
+.hostlinks{margin-top:34px;padding-top:20px;border-top:1px solid var(--rule);display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.hostlinks button{font-size:14px;padding:.6em 1em}
+/* lobby */
+.lobby{display:grid;grid-template-columns:1.25fr 1fr;gap:40px;align-items:start}
+.rules{display:grid;gap:14px;margin-top:22px}
+.rule{display:flex;gap:16px;align-items:baseline;font-size:22px;padding-bottom:14px;border-bottom:1px solid var(--rule)}
+.rule b.n{font:900 30px var(--serif);color:var(--red);min-width:1.2em}
+.codebox{background:var(--ink);color:var(--paper);border-radius:18px;padding:28px;text-align:center}
+.codebox .url{font:700 20px var(--sans);word-break:break-all;color:#e8dcc0}
+.big-code{font:900 128px/1 var(--serif);letter-spacing:.12em;margin:6px 0 10px;color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.chip{background:var(--card);border:1.5px solid var(--rule);border-radius:999px;padding:6px 14px;font-weight:700;font-size:16px;animation:pop .45s var(--ease)}
+.chip small{color:var(--muted);font-weight:600}
+.chip.v{background:var(--ink);color:var(--paper);border-color:var(--ink);animation:pop .35s var(--ease)}
+/* vote */
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.opt{background:var(--card);border-radius:16px;padding:18px 24px;border-top:8px solid;box-shadow:0 10px 30px -18px rgba(0,0,0,.45)}
+.opt.c{border-color:var(--blue)}.opt.h{border-color:var(--red)}
+.opt .k{font:800 13px var(--sans);letter-spacing:.18em;text-transform:uppercase}
+.opt.c .k{color:var(--blue)}.opt.h .k{color:var(--red)}
+.opt .t{font:900 34px/1.1 var(--serif);margin:6px 0}
+.opt .d{font-size:19px;color:#3d362c}
+.timerwrap{position:relative;width:120px;height:120px;margin:0 auto}
+.vside{display:flex;align-items:center;gap:20px}
+.timerwrap svg{transform:rotate(-90deg)}
+.timerwrap circle{fill:none;stroke-width:9}
+.timerwrap .bg{stroke:#ded6c5}
+.timerwrap .fg{stroke:var(--ink);stroke-linecap:round;transition:stroke-dashoffset .25s linear,stroke .3s}
+.timerwrap .n{position:absolute;inset:0;display:grid;place-items:center;font:900 44px var(--serif)}
+.timerwrap.low .fg{stroke:var(--red)}
+.timerwrap.low .n{color:var(--red);animation:pulse 1s infinite}
+.count{font-weight:800;text-align:center;margin-top:6px;font-size:16px}
+.chat{max-width:620px;display:grid;gap:6px;margin:4px 0 0}
+.bubble{background:var(--card);border:1.5px solid var(--rule);border-radius:20px 20px 20px 6px;padding:7px 16px;font-size:21px;width:fit-content;max-width:100%}
+.bubble b{display:block;font-size:13px;color:var(--muted);letter-spacing:.04em}
+.bubble.me{justify-self:end;background:var(--blue);color:#fff;border:0;border-radius:20px 20px 6px 20px}
+.typing span{display:inline-block;width:8px;height:8px;margin:0 2px;border-radius:50%;background:#fff;animation:pulse 1s infinite}
+.typing span:nth-child(2){animation-delay:.15s}.typing span:nth-child(3){animation-delay:.3s}
+/* reveal */
+.split{display:flex;height:64px;border-radius:12px;overflow:hidden;background:#ded6c5;margin:6px 0 8px}
+.split div{display:flex;align-items:center;padding:0 18px;color:#fff;font:900 28px var(--serif);white-space:nowrap;width:0;transition:width 1.3s var(--ease)}
+.split .sc{background:var(--blue)}.split .sh{background:var(--red);justify-content:flex-end}
+.splitlbl{display:flex;justify-content:space-between;font:800 13px var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.verdict{font:900 30px var(--serif);margin:18px 0 22px;opacity:0;animation:up .6s var(--ease) 1.2s forwards}
+.verdict .d{display:inline-block;margin-left:10px;padding:4px 12px;border-radius:8px;font:800 20px var(--sans);vertical-align:middle}
+.verdict .d.bad{background:var(--red);color:#fff}.verdict .d.ok{background:#ded6c5}.verdict .d.good{background:var(--green);color:#fff}
+.grid2{display:grid;grid-template-columns:1.1fr 1fr;gap:24px}
+.card{background:var(--card);border-radius:16px;padding:22px 26px;font-size:21px;box-shadow:0 10px 30px -20px rgba(0,0,0,.5)}
+.card .kicker{margin-bottom:10px}
+.quote{font:italic 600 23px/1.4 var(--serif);border-left:4px solid var(--gold);padding-left:16px;margin:10px 0 14px}
+.src{font:600 14px var(--sans);color:var(--muted);font-style:normal;margin-top:6px}
+.today{background:var(--blue);color:#fff}.today .kicker{color:#b9c7dc}
+.lesson{font:900 24px/1.25 var(--serif);margin-top:16px;padding-top:14px;border-top:1px solid var(--rule)}
+/* interlude */
+body.dark{background-color:#14110d;color:#ece3d0;background-image:none}
+body.dark .mast{background:#14110d;border-color:#ece3d0}
+body.dark .mast .meta,body.dark .kicker{color:#a1957f}
+body.dark .meter{background:#3a332a}
+body.dark .card{background:#211c16;color:#ece3d0;box-shadow:none;border:1px solid #3a332a}
+body.dark .setup{color:#d8cdb6}
+body.dark .tag{border-color:#ece3d0}
+body.dark .lesson{border-color:#3a332a}
+.receipt{font:17px/1.5 "Courier New",monospace;background:#fbf8f0;color:#111;border-radius:4px;padding:22px 26px;max-width:620px;box-shadow:0 20px 50px #000;animation:print 2.6s steps(14) .6s both}
+.receipt .ln{display:flex;justify-content:space-between;gap:20px;border-bottom:1px dashed #aaa;padding:7px 0;font-size:19px}
+.receipt .tot{font-weight:900;font-size:22px;border-bottom:0;padding-top:14px}
+/* final */
+.board{display:grid;gap:8px}
+.board .ln{display:flex;justify-content:space-between;align-items:center;background:var(--card);border-radius:10px;padding:10px 18px;font-size:22px;font-weight:700;opacity:0;animation:slideL .5s var(--ease) forwards}
+.board .ln .r{font:900 22px var(--serif);color:var(--muted);margin-right:10px}
+.board .ln.first{background:var(--ink);color:var(--paper)}
+.award{border-radius:16px;padding:20px 24px;font-size:20px;opacity:0;animation:rise .7s var(--ease) forwards}
+.award .kicker{margin-bottom:6px}
+.award .who{font:900 34px var(--serif);line-height:1.1}
+.award.top{background:var(--card)}
+.award.am{background:var(--blue);color:#fff}.award.am .kicker{color:#b9c7dc}
+.big-head{font:900 84px/1 var(--serif);margin:10px 0 14px}
+.stampy{display:inline-block;animation:stamp .7s var(--ease) both}
+.thesis{font:900 46px/1.15 var(--serif);max-width:1050px;margin:44px 0 0;padding-top:28px;border-top:3px double var(--ink);opacity:0;animation:up 1s var(--ease) forwards}
+.thesis em{color:var(--red);font-style:normal}
+.ctrl{position:fixed;right:24px;bottom:24px;display:flex;gap:10px;z-index:5}
+.ctrl button{font-size:20px;padding:.8em 1.5em}
+/* player */
+.pl{max-width:540px;margin:0 auto;padding:22px 18px 40px}
+.pl .mast{padding:12px 16px;gap:12px}
+.pl-center{text-align:center;padding-top:7vh}
+.state{font:900 48px/1 var(--serif);color:var(--red);margin:6px 0 16px}
+.pl h2{font-size:30px;line-height:1.1;margin:.3em 0}
+.vbtn{display:block;width:100%;text-align:left;margin:14px 0;padding:20px 22px;border-radius:14px;background:var(--card);color:var(--ink);border-left:8px solid;box-shadow:0 10px 26px -16px rgba(0,0,0,.6)}
+.vbtn.c{border-color:var(--blue)}.vbtn.h{border-color:var(--red)}
+.vbtn .k{font:800 12px var(--sans);letter-spacing:.18em;text-transform:uppercase;display:flex;justify-content:space-between}
+.vbtn.c .k{color:var(--blue)}.vbtn.h .k{color:var(--red)}
+.vbtn .t{display:block;font:900 26px var(--serif);margin:4px 0 2px}
+.vbtn .d{display:block;font-weight:500;font-size:16px;color:var(--muted)}
+.ptimer{font:900 24px var(--serif)}
+.seal.stampy{animation-name:stampR}
+.seal{display:inline-grid;place-items:center;width:170px;height:170px;border-radius:50%;border:6px double;font:900 26px/1.1 var(--serif);text-transform:uppercase;letter-spacing:.05em;margin:10px auto 18px}
+.seal.c{color:var(--blue)}.seal.h{color:var(--red)}.seal.x{color:var(--muted)}
+.score{font:900 64px/1 var(--serif)}
+@media (max-width:860px){.opts,.grid2,.lobby{grid-template-columns:1fr}.h-title{font-size:44px}.big-code{font-size:84px}.setup{font-size:21px}.q{font-size:27px}.logo{font-size:72px}.big-head{font-size:54px}.thesis{font-size:32px}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<div id="app"></div>
+<script>
+/* ===== CONFIG: Supabase project URL + anon (publishable) key enable play across devices.
+   Left blank, the game syncs only between tabs of one browser (testing) or runs in offline hand-vote mode. */
+const CFG = { url: '', key: '' };
+const VOTE_SECS = 20;
+
+/* ===== CONTENT ===== */
+const STATES = [
+  ["Virginia","Wrote the first draft. Mentions it often."],
+  ["Delaware","Smallest state in the room. Loudest about it."],
+  ["Pennsylvania","Host state. You own the building, not the outcome."],
+  ["Massachusetts","Started the Revolution. Will bring it up."],
+  ["New York","Two of your three delegates leave in July."],
+  ["Connecticut","Your plan is the one that wins. Nobody will remember that."],
+  ["New Jersey","Small state with a plan named after yourself."],
+  ["Maryland","Your delegate Luther Martin once spoke for two days straight."],
+  ["South Carolina","Will threaten to leave. Means it."],
+  ["Georgia","Farthest from Philadelphia. Arrived late."],
+  ["North Carolina","Quiet. Votes when it counts."],
+  ["New Hampshire","Your delegates arrive in late July and miss most of the fighting."],
+  ["Rhode Island","Rhode Island boycotted the Convention. You are not supposed to be here."]
+];
+
+const ROUNDS = [
+  { era:"1787", when:"July 1787 · Philadelphia",
+    title:"Big States vs. Small States",
+    setup:"Virginia wants seats in Congress based on population. Delaware wants one vote per state and has threatened to leave the union over it. It's July in Philadelphia, and the windows are nailed shut for secrecy.",
+    q:"How should Congress work?",
+    c:["Split it","A House by population, a Senate where every state is equal"],
+    h:["No deal","My state's plan or nothing"],
+    happened:"The <b>Great Compromise</b>, proposed by Connecticut, passed on July 16, 1787 by <b>one vote</b>. Nobody loved it. It is still how Congress works.",
+    quotes:[["When a broad table is to be made, and the edges of planks do not fit, the artist takes a little from both, and makes a good joint.","Benjamin Franklin, at the Convention, June 30, 1787"],
+            ["The Senate of the United States shall be composed of two Senators from each State…","U.S. Constitution, Article I, Section 3"]],
+    today:"Wyoming (~590,000 people) and California (~39 million) each still get two senators. Americans still argue about it, inside the system the compromise built.",
+    lesson:"Nobody got their way. That's why it lasted." },
+
+  { era:"1787", when:"July 10, 1787",
+    title:"The Walkout",
+    setup:"New York's Robert Yates and John Lansing think the new government is too powerful, and they're leaving. Three weeks earlier, their fellow New Yorker Alexander Hamilton gave a six-hour speech.",
+    q:"Do you leave with them?",
+    c:["Stay","Keep arguing from inside the room"],
+    h:["Walk out","Leave with New York"],
+    happened:"Yates and Lansing <b>never came back</b>, so New York couldn't vote for the rest of the summer. Yates kept arguing anyway. Historians believe he wrote as <b>“Brutus,”</b> attacking the Constitution in the newspapers.",
+    quotes:[["…a free republic cannot succeed over a country of such immense extent, containing such a number of inhabitants…","“Brutus” No. 1, October 1787 (Anti-Federalist)"]],
+    today:"Texas Democrats left the state in 2021 and again in 2025 to block votes. Both times, the bills passed after they came back.",
+    lesson:"Leaving the table doesn't stop the decision. It only removes your voice from it." },
+
+  { era:"1787", when:"July 13, 1787",
+    title:"The Two-Headed Snake",
+    setup:"Benjamin Franklin, 81, keeps a two-headed snake in a jar. He's showing it to guests and is about to compare it to the Convention, which every delegate swore to keep secret.",
+    q:"Do you let him finish?",
+    c:["Stop him","Enforce the secrecy rule you all agreed to"],
+    h:["Let him finish","It's a good story"],
+    happened:"Someone stopped him, and the rule held. The comparison was a good one, though: a snake whose two heads each insist on going around a different side of a bush. Neither gives way, so the snake goes nowhere and dies of thirst.",
+    quotes:[["(paraphrased) If one head chose one side of a bush and the other head chose the other side, and neither would give way, the snake would die of thirst.","Franklin's story, recorded in the diary of Manasseh Cutler, who was there"]],
+    today:"Every gridlocked Congress is a two-headed snake.",
+    lesson:"A body that can't compromise can't move." },
+
+  { era:"1787", interlude:true, when:"Summer 1787",
+    title:"The Deal We Don't Joke About",
+    setup:"The Southern states would not join a union that didn't count the people they enslaved toward their seats in Congress. The Northern states wanted the union more than they wanted that fight. So they made a deal.",
+    quotes:[["…adding to the whole Number of free Persons… three fifths of all other Persons.","U.S. Constitution, Article I, Section 2. The word “slave” never appears."]],
+    receipt:[["Extra House seats + electoral votes for slaveholding states","72 years"],["1861","Civil War"],["Americans killed","~620,000+"],["1865","13th Amendment ends slavery"],["1868","14th Amendment replaces this clause"]],
+    lesson:"There's no vote here; the delegates already made this one. A compromise can hold a country together and still be wrong. Knowing what should never be on the table is part of the virtue." },
+
+  { era:"1787", when:"September 17, 1787",
+    title:"Sign It Anyway",
+    setup:"The final draft is done, and every delegate objects to something in it. Franklin is too weak to give his closing speech, so James Wilson reads it for him.",
+    q:"Do you sign?",
+    c:["Sign","It isn't perfect. Sign anyway."],
+    h:["Refuse","Not until it's right"],
+    happened:"<b>39 delegates signed.</b> Three refused: George Mason, Edmund Randolph and Elbridge Gerry. Mason's main objection was that it had no bill of rights.",
+    quotes:[["I confess that there are several parts of this constitution which I do not at present approve, but I am not sure I shall never approve them…","Benjamin Franklin, closing speech, Sept. 17, 1787"],
+            ["Thus I consent, Sir, to this Constitution because I expect no better, and because I am not sure, that it is not the best.","Benjamin Franklin, same speech"]],
+    today:"Most major laws pass this way. The 2021 infrastructure law got votes from both parties, and complaints from both parties.",
+    lesson:"Consent isn't agreement. It's choosing the country over your own perfect version of it." },
+
+  { era:"1788", when:"February 1788 · Massachusetts",
+    title:"Ratify or Reject",
+    setup:"Now the states vote. Anti-Federalists writing as “Centinel” and “Brutus” call it a power grab with no protection for a free press. Massachusetts is split almost exactly in half.",
+    q:"Massachusetts decides:",
+    c:["Ratify + amend","Approve it, and demand a bill of rights"],
+    h:["Reject","Send it back and start over"],
+    happened:"Massachusetts ratified <b>187 to 168</b>, with recommended amendments. James Madison, who had called a bill of rights unnecessary, wrote one anyway. <b>The side that lost the debate got the Bill of Rights.</b>",
+    quotes:[["Congress shall make no law… abridging the freedom of speech, or of the press…","Bill of Rights, First Amendment (ratified 1791)"]],
+    today:"In Tinker v. Des Moines (1969), students who wore black armbands to protest a war won at the Supreme Court: students keep free speech at school. That protection exists because the losing side in 1788 wouldn't stay quiet.",
+    lesson:"The winners listened to the losers, and the country got something better than either side's plan." },
+
+  { era:"NOW", chat:[["Party Leader","reminder: we vote no on everything the other side writes"],["Party Leader","yes, even the bill that was our idea"],["Party Leader","especially that one"]],
+    title:"The Group Chat",
+    setup:"",
+    q:"The other party's bill is actually good.",
+    c:["Vote yes","Good policy is good policy"],
+    h:["Vote no","Stay with the party"],
+    happened:"George Washington warned about this in 1796. His Farewell Address said loyalty to a party would turn Americans against each other.",
+    quotes:[["It serves always to distract the Public Councils and enfeeble the public administration. It agitates the Community with ill-founded jealousies and false alarms; kindles the animosity of one part against another…","George Washington, Farewell Address, 1796, on “the spirit of party”"]],
+    today:"Lawmakers who vote with the other side often face a challenger from their own party in the next primary. Crossing over has become the risky move.",
+    lesson:"Washington didn't fear disagreement. He feared loyalty to a team becoming bigger than loyalty to the country." },
+
+  { era:"NOW", chat:[["Senate","government runs out of money at midnight"],["Senate","we want 100% of our demands"],["Other side","same"]],
+    title:"Shutdown",
+    setup:"",
+    q:"11:58 PM. Final vote.",
+    c:["Take the deal","Nobody loves it. The government stays open."],
+    h:["Hold out","Shut it down until they cave"],
+    happened:"Oct. 1 to Nov. 12, 2025: a <b>43-day shutdown</b>, the longest in U.S. history. Federal workers went unpaid and food aid was disrupted. It ended when a handful of senators crossed party lines for a deal nobody loved.",
+    quotes:[["Ambition must be made to counteract ambition.","James Madison, Federalist No. 51"],
+            ["The latent causes of faction are thus sown in the nature of man…","James Madison, Federalist No. 10"]],
+    today:"Madison designed a system that expects people to fight. It only works if someone eventually makes a deal.",
+    lesson:"The Constitution doesn't run on agreement. It runs on people who compromise anyway." }
+];
+
+/* ===== helpers ===== */
+const $app = document.getElementById('app');
+const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const onlineConfigured = () => !!(CFG.url && CFG.key && window.supabase);
+const qs = new URLSearchParams(location.search);
+const DEBUG = qs.has('debug');
+const raf2 = fn => requestAnimationFrame(()=>requestAnimationFrame(fn));
+
+function countTo(el, from, to, ms){
+  if (!el) return; const t0 = performance.now();
+  const step = t => { const k = Math.min(1,(t-t0)/ms), e = 1-Math.pow(1-k,3); el.textContent = Math.round(from+(to-from)*e); if (k<1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+
+/* ===== network ===== */
+let net = null;
+function connect(code, onMsg){
+  return new Promise((res, rej)=>{
+    if (onlineConfigured()){
+      const sb = window.supabase.createClient(CFG.url, CFG.key);
+      const ch = sb.channel('holdout-'+code, {config:{broadcast:{self:false}}});
+      ch.on('broadcast', {event:'m'}, ({payload})=>onMsg(payload));
+      let done=false;
+      ch.subscribe(st=>{
+        if (st==='SUBSCRIBED' && !done){ done=true; net={send:p=>ch.send({type:'broadcast',event:'m',payload:p})}; res(); }
+        else if ((st==='CHANNEL_ERROR'||st==='TIMED_OUT') && !done){ done=true; rej(new Error('Could not reach the game server. The network may be blocking it.')); }
+      });
+      setTimeout(()=>{ if(!done){done=true; rej(new Error('Timed out reaching the game server. The network may be blocking it.'));} }, 12000);
+    } else if ('BroadcastChannel' in window){
+      const bc = new BroadcastChannel('holdout-'+code);
+      bc.onmessage = e=>onMsg(e.data);
+      net = {send:p=>bc.postMessage(p)};
+      res();
+    } else rej(new Error('No connection method available.'));
+  });
+}
+const send = p => net && net.send(p);
+
+/* union meter: renders at `from`, animates to `to` */
+function unionHTML(to, collapsed){
+  return `<div class="union" id="union"><span class="lbl">${collapsed?'Union collapsed':'The Union'}</span>
+    <div class="meter ${collapsed?'dead':''}"><i id="meterfill"></i></div><span class="num" id="unionnum">${collapsed?0:to}</span></div>`;
+}
+function animateUnion(from, to, collapsed){
+  const fill = document.getElementById('meterfill'), num = document.getElementById('unionnum'), box = document.getElementById('union');
+  if (!fill) return;
+  const target = collapsed ? 100 : to;
+  fill.style.transition = 'none'; fill.style.width = (from==null?target:from)+'%';
+  raf2(()=>{ fill.style.transition = ''; fill.style.width = target+'%'; });
+  if (from!=null && from!==to){
+    countTo(num, from, collapsed?0:to, 1200);
+    box.classList.add(to<from?'hit':'heal');
+  }
+}
+
+/* ===== landing ===== */
+function landing(){
+  const code = (qs.get('code')||'').toUpperCase();
+  document.body.className='';
+  $app.innerHTML = `<div class="landing">
+    <div class="kicker in" style="--i:0">The Constitutional Convention · 1787 to now</div>
+    <div class="logo in" style="--i:1">Hold<span>Out</span></div>
+    <p class="tagline in" style="--i:2">Thirteen states. Eight decisions. One country that might not survive you.</p>
+    <div class="joinbox in" style="--i:3">
+      <input id="jcode" placeholder="CODE" maxlength="4" value="${esc(code)}" autocomplete="off">
+      <input id="jname" placeholder="Your name" maxlength="16" autocomplete="off">
+      <button id="jbtn" style="font-size:20px;padding:.9em">Join</button>
+      <div id="jerr" class="err"></div>
+    </div>
+    <div class="hostlinks in" style="--i:4">
+      <button class="ghost" id="hbtn">Host on projector</button>
+      <button class="ghost" id="obtn">Host offline (hand votes)</button>
+    </div>
+    ${onlineConfigured()?'':'<p class="mini in" style="--i:5">Test mode: no server set, so players can only join from other tabs of this browser.</p>'}
+  </div>`;
+  const go = ()=>{
+    const c = document.getElementById('jcode').value.trim().toUpperCase();
+    const n = document.getElementById('jname').value.trim();
+    if (c.length!==4) return document.getElementById('jerr').textContent='Enter the 4-letter code from the projector.';
+    if (!n) return document.getElementById('jerr').textContent='Enter your name.';
+    playerJoin(c, n);
+  };
+  document.getElementById('jbtn').onclick = go;
+  document.getElementById('jname').onkeydown = e=>{ if(e.key==='Enter') go(); };
+  document.getElementById('hbtn').onclick = ()=>hostStart(false);
+  document.getElementById('obtn').onclick = ()=>hostStart(true);
+}
+
+/* ===== HOST ===== */
+let H = null;
+function genCode(){ const A='ABCDEFGHJKLMNPQRSTUVWXYZ'; return Array.from({length:4},()=>A[Math.floor(Math.random()*A.length)]).join(''); }
+function hostStart(offline){
+  H = {code: genCode(), offline, players:{}, order:[], r:-1, phase:'lobby', votes:{}, union:100, prevUnion:null, collapsed:false, endsAt:0, last:null, net: offline?'off':'connecting'};
+  if (!offline){
+    connect(H.code, hostOnMsg).then(()=>{ H.net='ok'; renderHost(); hostBroadcast(); })
+      .catch(e=>{ H.net='err'; H.netErr=e.message; renderHost(); });
+    setInterval(hostBroadcast, 2000);
+  }
+  setInterval(hostTick, 200);
+  renderHost();
+}
+function hostOnMsg(m){
+  if (!m || !H) return;
+  if (m.t==='join'){
+    if (!H.players[m.id]){
+      const st = STATES[H.order.length % STATES.length][0];
+      H.players[m.id] = {name:String(m.name||'?').slice(0,16), st, score:0, holds:0, comps:0};
+      H.order.push(m.id);
+      if (H.phase==='lobby') updateLobby();
+    }
+    hostBroadcast();
+  } else if (m.t==='vote'){
+    if (H.phase==='vote' && m.r===H.r && H.players[m.id] && !H.votes[m.id] && (m.v==='c'||m.v==='h')){
+      H.votes[m.id] = m.v;
+      if (Object.keys(H.votes).length >= H.order.length) hostReveal();
+      else updateVoteChips();
+    }
+    hostBroadcast();
+  }
+}
+function hostBroadcast(){
+  if (!H || H.offline || H.net!=='ok') return;
+  const players = {};
+  for (const id of H.order){ const p=H.players[id]; players[id]=[p.name,p.st,p.score]; }
+  send({t:'state', phase:H.phase, r:H.r, union:H.union, collapsed:H.collapsed,
+        left:Math.max(0,Math.ceil((H.endsAt-Date.now())/1000)), voted:Object.keys(H.votes), players, last:H.last});
+}
+function hostTick(){
+  if (!H || H.phase!=='vote' || H.offline) return;
+  const ms = Math.max(0, H.endsAt-Date.now()), left = Math.ceil(ms/1000);
+  const n = document.getElementById('tnum'), fg = document.getElementById('tfg'), w = document.getElementById('twrap');
+  if (n) n.textContent = left;
+  if (fg) fg.style.strokeDashoffset = (314*(1-ms/(VOTE_SECS*1000))).toFixed(1);
+  if (w) w.classList.toggle('low', left<=5);
+  if (ms<=0) hostReveal();
+}
+function hostNext(){
+  H.prevUnion = null;
+  H.r++;
+  if (H.r >= ROUNDS.length){ H.phase='final'; }
+  else if (ROUNDS[H.r].interlude){ H.phase='interlude'; }
+  else { H.phase='vote'; H.votes={}; H.endsAt = Date.now()+VOTE_SECS*1000; }
+  renderHost(); hostBroadcast(); window.scrollTo(0,0);
+}
+function hostReveal(offlineFrac){
+  if (H.phase!=='vote') return;
+  const ids = Object.keys(H.votes);
+  const holds = ids.filter(id=>H.votes[id]==='h').length;
+  const frac = offlineFrac!=null ? offlineFrac : (ids.length ? holds/ids.length : 0);
+  const dmg = frac < 0.15 ? -5 : Math.max(0, Math.round((frac-0.3)*100));
+  H.prevUnion = H.union;
+  if (!H.collapsed){
+    H.union = Math.max(0, Math.min(100, H.union - dmg));
+    if (H.union<=0) H.collapsed = true;
+  }
+  for (const id of ids){
+    const p = H.players[id];
+    if (H.votes[id]==='h'){ p.score+=200; p.holds++; } else { p.score+=100; p.comps++; }
+  }
+  H.last = {r:H.r, frac, dmg, n:ids.length, votes:{...H.votes}};
+  H.phase = 'reveal';
+  renderHost(); hostBroadcast(); window.scrollTo(0,0);
+}
+
+function mast(){
+  const rn = H.r<0 ? 'Lobby' : H.r>=ROUNDS.length ? 'Final' : `Round ${H.r+1} of ${ROUNDS.length}`;
+  return `<div class="mast"><span class="name">HOLD OUT</span><span class="meta">${rn}${H.offline?'':' · Code '+H.code}</span>${unionHTML(H.union,H.collapsed)}</div>
+  ${H.collapsed && H.phase!=='final' ? '<div class="dead-banner">The Union has collapsed. Every score will be zero.</div>':''}`;
+}
+const quotesHTML = q => q.map(([t,s])=>`<div class="quote">“${t}”<div class="src">${esc(s)}</div></div>`).join('');
+const chatHTML = r => r.chat ? `<div class="chat">${r.chat.map(([who,msg],i)=>`<div class="bubble in" style="--i:${i*4+2}"><b>${esc(who)}</b>${esc(msg)}</div>`).join('')}<div class="bubble me in typing" style="--i:${r.chat.length*4+2}"><span></span><span></span><span></span></div></div>` : '';
+const tagHTML = r => `<span class="tag ${r.era==='NOW'?'now':''}">${r.era==='NOW'?'Right now':esc(r.era)}</span>${r.when?` <span class="mini" style="margin-left:8px">${esc(r.when)}</span>`:''}`;
+
+function lobbyChips(){ return H.order.map(id=>`<span class="chip">${esc(H.players[id].name)} <small>${esc(H.players[id].st)}</small></span>`).join(''); }
+function updateLobby(){
+  const c = document.getElementById('chips'), n = document.getElementById('pcount');
+  if (!c) return renderHost();
+  const have = c.children.length;
+  H.order.slice(have).forEach(id=>c.insertAdjacentHTML('beforeend',`<span class="chip">${esc(H.players[id].name)} <small>${esc(H.players[id].st)}</small></span>`));
+  if (n) n.textContent = H.order.length;
+}
+function updateVoteChips(){
+  H.order.forEach(id=>{ const el=document.querySelector(`[data-pid="${id}"]`); if (el && H.votes[id] && !el.classList.contains('v')) el.classList.add('v'); });
+  const n = document.getElementById('vcount'); if (n) n.textContent = Object.keys(H.votes).length;
+}
+
+function renderHost(){
+  const ph = H.phase;
+  let body = '';
+  const joinUrl = location.protocol.startsWith('http') ? (location.host+location.pathname).replace(/index\.html$/,'') : '';
+  if (ph==='lobby'){
+    const netLine = H.offline ? '<p class="in" style="--i:5;font-size:20px"><b>Offline mode.</b> The class votes by raising hands and you enter the result.</p>'
+      : H.net==='ok' ? '' : H.net==='err' ? `<p class="err">${esc(H.netErr)} Go back and choose "Host offline".</p>` : '<p class="mini">Connecting…</p>';
+    body = `<div class="wrap"><div class="lobby">
+        <div>
+          <div class="kicker in" style="--i:0">Philadelphia · Summer 1787</div>
+          <h1 class="h-title in" style="--i:1">Write a Constitution.<br>Try not to destroy the country.</h1>
+          <div class="rules">
+            <div class="rule in" style="--i:2"><b class="n">1</b><span>Each round, choose <b style="color:var(--blue)">Compromise (+100)</b> or <b style="color:var(--red)">Hold out (+200)</b>.</span></div>
+            <div class="rule in" style="--i:3"><b class="n">2</b><span>When too many people hold out, the <b>Union</b> takes damage.</span></div>
+            <div class="rule in" style="--i:4"><b class="n">3</b><span>If the Union hits zero, <b>everyone</b> scores zero.</span></div>
+          </div>
+          ${netLine}
+        </div>
+        ${H.offline ? '' : `<div class="codebox in" style="--i:2">
+          <div class="kicker" style="color:#a1957f">Go to</div>
+          <div class="url">${esc(joinUrl||'(open this page from its web link)')}</div>
+          <div class="kicker" style="color:#a1957f;margin-top:16px">Enter code</div>
+          <div class="big-code">${H.code}</div>
+          <div style="font-weight:700"><span id="pcount">${H.order.length}</span> delegates joined</div>
+        </div>`}
+      </div>
+      <div class="chips" id="chips">${lobbyChips()}</div>
+      ${DEBUG && !H.offline ? '<p><button class="ghost" id="bots">+10 test bots</button></p>':''}
+    </div>
+    <div class="ctrl"><button id="next">Start ▶</button></div>`;
+  }
+  else if (ph==='vote'){
+    const r = ROUNDS[H.r];
+    const n = Object.keys(H.votes).length;
+    const d = r.chat ? r.chat.length*4+6 : 4;
+    body = `<div class="wrap">
+      <div class="in" style="--i:0">${tagHTML(r)}</div>
+      <h1 class="h-title in" style="--i:1">${esc(r.title)}</h1>
+      ${r.setup?`<p class="setup in" style="--i:2">${r.setup}</p>`:''}
+      ${chatHTML(r)}
+      <div class="row in" style="--i:${d-1}"><div class="q">${esc(r.q)}</div>
+        ${H.offline?'':`<div class="vside"><button class="ghost" id="reveal">Reveal now</button><div><div class="timerwrap" id="twrap"><svg width="120" height="120"><circle class="bg" cx="60" cy="60" r="50"/><circle class="fg" id="tfg" cx="60" cy="60" r="50" stroke-dasharray="314" stroke-dashoffset="0"/></svg><div class="n" id="tnum">${VOTE_SECS}</div></div>
+          <div class="count"><span id="vcount">${n}</span> / ${H.order.length} voted</div></div></div>`}</div>
+      <div class="opts">
+        <div class="opt c in" style="--i:${d}"><div class="k">Compromise · +100</div><div class="t">${esc(r.c[0])}</div><div class="d">${esc(r.c[1])}</div></div>
+        <div class="opt h in" style="--i:${d+1}"><div class="k">Hold out · +200</div><div class="t">${esc(r.h[0])}</div><div class="d">${esc(r.h[1])}</div></div>
+      </div>
+      ${H.offline?`<p class="in" style="--i:${d+2};font:900 26px var(--serif);margin:30px 0 12px">Hands up if you're holding out. How many?</p>
+        <div class="row in" style="--i:${d+3};justify-content:flex-start;gap:12px">
+          <button class="ghost" data-f="0.1">Almost nobody</button><button class="ghost" data-f="0.4">Some</button><button class="ghost" data-f="0.6">About half</button><button class="red" data-f="0.85">Most of the room</button></div>`
+        :`<div class="chips">${H.order.map(id=>`<span class="chip ${H.votes[id]?'v':''}" data-pid="${id}">${esc(H.players[id].name)}</span>`).join('')}</div>`}
+    </div>`;
+  }
+  else if (ph==='reveal'){
+    const r = ROUNDS[H.r], L = H.last;
+    const ph_ = Math.round(L.frac*100), pc = 100-ph_;
+    const dm = L.dmg<0 ? `<span class="d good">Union +${-L.dmg}</span>` : L.dmg===0 ? `<span class="d ok">Union holds</span>` : `<span class="d bad">Union −${L.dmg}</span>`;
+    const verdict = L.frac<0.15 ? 'Almost everyone compromised.' : L.frac<0.35 ? 'A few holdouts. The deal survived.' : L.frac<0.6 ? 'Half the room put themselves first.' : 'The room fell apart.';
+    body = `<div class="wrap">
+      <div class="in" style="--i:0">${tagHTML(r)}</div>
+      <h1 class="h-title in" style="--i:0;font-size:52px">${esc(r.title)}</h1>
+      <div class="in" style="--i:1">
+        <div class="splitlbl"><span>Compromised</span><span>${H.offline?'':L.n+' votes · '}Held out</span></div>
+        <div class="split"><div class="sc" data-w="${pc}">${pc>8?pc+'%':''}</div><div class="sh" data-w="${ph_}">${ph_>8?ph_+'%':''}</div></div>
+      </div>
+      <div class="verdict">${verdict} ${dm}</div>
+      <div class="grid2">
+        <div class="card in" style="--i:12"><div class="kicker">What actually happened</div>${r.happened}<div class="lesson">${esc(r.lesson)}</div></div>
+        <div style="display:grid;gap:20px;align-content:start">
+          <div class="card in" style="--i:14"><div class="kicker">From the documents</div>${quotesHTML(r.quotes)}</div>
+          <div class="card today in" style="--i:16"><div class="kicker">Today</div>${esc(r.today)}</div>
+        </div>
+      </div>
+    </div>
+    <div class="ctrl"><button id="next">${H.r+1>=ROUNDS.length?'Final results ▶':'Next round ▶'}</button></div>`;
+  }
+  else if (ph==='interlude'){
+    const r = ROUNDS[H.r];
+    body = `<div class="wrap">
+      <div class="in" style="--i:0"><span class="tag">${esc(r.when)}</span></div>
+      <h1 class="h-title in" style="--i:2">${esc(r.title)}</h1>
+      <p class="setup in" style="--i:5">${r.setup}</p>
+      <div class="grid2" style="margin-top:26px;align-items:start">
+        <div><div class="card in" style="--i:9">${quotesHTML(r.quotes)}</div><p class="lesson in" style="--i:24;border:0">${esc(r.lesson)}</p></div>
+        <div class="receipt" style="animation-delay:1.4s"><div style="text-align:center;font-weight:900;font-size:24px">RECEIPT</div><div style="text-align:center;margin-bottom:10px">Constitutional Convention · 1787</div>
+          ${r.receipt.map(([a,b])=>`<div class="ln"><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join('')}
+          <div class="ln tot"><span>PAID BY</span><span>The enslaved</span></div></div>
+      </div>
+    </div>
+    <div class="ctrl"><button id="next">Continue ▶</button></div>`;
+  }
+  else if (ph==='final'){
+    const ids = [...H.order].sort((a,b)=>H.players[b].score-H.players[a].score);
+    let board = '';
+    if (!H.offline && ids.length){
+      if (H.collapsed){
+        board = `<div class="card in" style="--i:3;font-size:24px"><b>Final scores: 0 for everyone.</b> The top scorer before the collapse was ${esc(H.players[ids[0]].name)} with ${H.players[ids[0]].score} points, which no longer count.</div>`;
+      } else {
+        const top = H.players[ids[0]];
+        const mostC = [...H.order].sort((a,b)=>H.players[b].comps-H.players[a].comps || H.players[b].score-H.players[a].score)[0];
+        const shown = ids.slice(0,8);
+        board = `<div class="grid2">
+          <div class="board">${shown.map((id,i)=>`<div class="ln ${i===0?'first':''}" style="animation-delay:${0.6+(shown.length-1-i)*0.25}s"><span><span class="r">${i+1}</span>${esc(H.players[id].name)} <span class="mini">${esc(H.players[id].st)}</span></span><span>${H.players[id].score}</span></div>`).join('')}</div>
+          <div style="display:grid;gap:16px;align-content:start">
+            <div class="award top" style="animation-delay:${0.9+shown.length*0.25}s"><div class="kicker">🏆 Top score</div><div class="who">${esc(top.name)}</div>Held out ${top.holds} time${top.holds===1?'':'s'}.</div>
+            <div class="award am" style="animation-delay:${1.5+shown.length*0.25}s"><div class="kicker">Most American</div><div class="who">${esc(H.players[mostC].name)}</div>Compromised ${H.players[mostC].comps} time${H.players[mostC].comps===1?'':'s'}. Fewer points. Kept the Union alive.</div>
+          </div></div>`;
+      }
+    }
+    const tDelay = H.offline||!ids.length ? 1.2 : 2.6+Math.min(8,ids.length)*0.25;
+    body = `<div class="wrap">
+      <div class="big-head"><span class="stampy" style="${H.collapsed?'color:var(--red)':''}">${H.collapsed?'The Union collapsed.':'The Union survived.'}</span></div>
+      <p class="setup in" style="--i:3">${H.collapsed?'Too many delegates put themselves first. This is the ending the Framers were afraid of.':`It made it with <b>${H.union}</b> health left. Not because everyone agreed, but because enough people stayed at the table.`}</p>
+      ${board}
+      <div class="thesis" style="animation-delay:${tDelay}s">Being American has never meant agreeing.<br>It means <em>staying at the table</em> with people you disagree with, and knowing what should <em>never</em> be on it.</div>
+    </div>`;
+  }
+  document.body.className = ph==='interlude' ? 'dark' : '';
+  $app.innerHTML = mast() + body;
+  animateUnion(ph==='reveal' ? H.prevUnion : null, H.union, H.collapsed);
+  if (ph==='reveal') raf2(()=>setTimeout(()=>document.querySelectorAll('.split [data-w]').forEach(d=>d.style.width=d.dataset.w+'%'),350));
+  const nx = document.getElementById('next'); if (nx) nx.onclick = hostNext;
+  const rv = document.getElementById('reveal'); if (rv) rv.onclick = ()=>hostReveal();
+  document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>hostReveal(parseFloat(b.dataset.f)));
+  const bots = document.getElementById('bots'); if (bots) bots.onclick = addBots;
+}
+const BOT_NAMES=['Madison','Hamilton','Gerry','Mason','Sherman','Dickinson','Morris','Wilson','Pinckney','Rutledge','Paterson','Ellsworth'];
+function addBots(){
+  for (let i=0;i<10;i++){
+    const id='bot'+Math.random().toString(36).slice(2,8);
+    hostOnMsg({t:'join', id, name:BOT_NAMES[H.order.length%BOT_NAMES.length]});
+    H.players[id].bot = true;
+  }
+}
+setInterval(()=>{
+  if (!H || H.phase!=='vote') return;
+  for (const id of H.order){ const p=H.players[id]; if (p.bot && !H.votes[id] && Math.random()<0.12) hostOnMsg({t:'vote',id,r:H.r,v:Math.random()<0.35?'h':'c'}); }
+}, 500);
+
+/* ===== PLAYER ===== */
+let P = null;
+function playerJoin(code, name){
+  const key = 'holdout-id-'+code;
+  let id = localStorage.getItem(key);
+  if (!id){ id = Math.random().toString(36).slice(2,10); localStorage.setItem(key,id); }
+  P = {code, name, id, s:null, my:{}, sig:'', endsLocal:0, err:'', shownUnion:null};
+  renderPlayer();
+  connect(code, playerOnMsg).then(()=>{
+    const j = ()=>{ if (!P.s || !P.s.players[P.id]) send({t:'join', id:P.id, name:P.name}); };
+    j(); setInterval(j, 2000);
+    setInterval(()=>{ const s=P.s; if (s && s.phase==='vote' && P.my[s.r] && !s.voted.includes(P.id)) send({t:'vote',id:P.id,r:s.r,v:P.my[s.r]}); }, 1500);
+    setTimeout(()=>{ if(!P.s){ P.err='No game found with code '+code+'. Check the code on the projector.'; renderPlayer(); } }, 8000);
+  }).catch(e=>{ P.err=e.message; renderPlayer(); });
+  setInterval(()=>{ const el=document.getElementById('ptimer'); if (el) el.textContent = Math.max(0,Math.ceil((P.endsLocal-Date.now())/1000))+'s'; }, 250);
+}
+function playerOnMsg(m){
+  if (!m || m.t!=='state') return;
+  P.s = m; P.err='';
+  P.endsLocal = Date.now() + m.left*1000;
+  const me = m.players[P.id];
+  const sig = [m.phase, m.r, m.voted.includes(P.id), m.union, m.collapsed, me?me[2]:'-'].join('|');
+  if (sig !== P.sig){ P.sig = sig; renderPlayer(); }
+  else if (m.phase==='lobby'){ const n=document.getElementById('plcount'); if(n) n.textContent=Object.keys(m.players).length; }
+}
+function myRank(){
+  const arr = Object.entries(P.s.players).sort((a,b)=>b[1][2]-a[1][2]);
+  return {rank: arr.findIndex(([id])=>id===P.id)+1, total: arr.length};
+}
+function renderPlayer(){
+  const s = P.s;
+  let body = '';
+  if (!s){
+    body = `<div class="pl-center"><div class="kicker in">Room ${esc(P.code)}</div><h2 class="in" style="--i:1">Connecting…</h2>${P.err?`<p class="err">${esc(P.err)}</p>`:''}</div>`;
+  } else {
+    const me = s.players[P.id];
+    const stName = me ? me[1] : '…';
+    const gag = (STATES.find(x=>x[0]===stName)||['',''])[1];
+    if (s.phase==='lobby'){
+      body = `<div class="pl-center"><div class="kicker in">${esc(P.name)}, you represent</div><div class="state stampy">${esc(stName)}</div><p class="in" style="--i:3;font-size:19px">${esc(gag)}</p><p class="mini in" style="--i:5"><span id="plcount">${Object.keys(s.players).length}</span> delegates in the room · watch the projector</p></div>`;
+    } else if (s.phase==='vote'){
+      const r = ROUNDS[s.r];
+      if (P.my[s.r]){
+        const v = P.my[s.r];
+        body = `<div class="pl-center"><div class="seal ${v} stampy">${v==='c'?'Compromise':'Hold out'}</div><h2 class="in" style="--i:3">${esc(v==='c'?r.c[0]:r.h[0])}</h2><p class="mini in" style="--i:4">${s.voted.includes(P.id)?'Vote counted.':'Sending…'}</p></div>`;
+      } else {
+        body = `<div class="row in"><span class="tag ${r.era==='NOW'?'now':''}">${r.era==='NOW'?'Now':esc(r.era)}</span><span class="ptimer" id="ptimer">${Math.max(0,Math.ceil((P.endsLocal-Date.now())/1000))}s</span></div>
+          <h2 class="in" style="--i:1">${esc(r.title)}</h2><p class="in" style="--i:2;font-weight:700;font-size:20px">${esc(r.q)}</p>
+          <button class="vbtn c in" style="--i:3" data-v="c"><span class="k"><span>Compromise</span><span>+100</span></span><span class="t">${esc(r.c[0])}</span><span class="d">${esc(r.c[1])}</span></button>
+          <button class="vbtn h in" style="--i:4" data-v="h"><span class="k"><span>Hold out</span><span>+200</span></span><span class="t">${esc(r.h[0])}</span><span class="d">${esc(r.h[1])}</span></button>`;
+      }
+    } else if (s.phase==='reveal'){
+      const v = s.last && s.last.votes[P.id];
+      const {rank,total} = myRank();
+      body = `<div class="pl-center"><div class="seal ${v||'x'} stampy">${v==='h'?'+200':v==='c'?'+100':'No vote'}</div>
+        <p class="in" style="--i:2;font-size:19px">${v==='h'?'You held out.':v==='c'?'You compromised.':'You abstained, like Rhode Island.'}</p>
+        <div class="kicker in" style="--i:3">Score</div><div class="score in" style="--i:3" id="pscore">${me?me[2]:0}</div>
+        <p class="in" style="--i:4">Rank <b>${rank}</b> of ${total}</p>
+        <p class="mini in" style="--i:5">${s.collapsed?'The Union has collapsed. These points are worth nothing.':'Look at the projector.'}</p></div>`;
+    } else if (s.phase==='interlude'){
+      body = `<div class="pl-center"><h2 class="in">Look at the projector.</h2><p class="in" style="--i:1">No vote this round.</p></div>`;
+    } else if (s.phase==='final'){
+      const {rank,total} = myRank();
+      body = `<div class="pl-center"><div class="state stampy" style="${s.collapsed?'':'color:var(--green)'}">${s.collapsed?'Collapsed':'Survived'}</div>
+        <div class="kicker in" style="--i:2">Final score</div><div class="score in" style="--i:2">${s.collapsed?0:(me?me[2]:0)}</div>
+        ${s.collapsed?'':`<p class="in" style="--i:3">Rank <b>${rank}</b> of ${total}</p>`}</div>`;
+    }
+  }
+  document.body.className = s && s.phase==='interlude' ? 'dark' : '';
+  $app.innerHTML = `<div class="mast" style="padding:12px 16px">${s?unionHTML(s.union,s.collapsed):'<span class="name">HOLD OUT</span>'}</div><div class="pl">${body}</div>`;
+  if (s){ animateUnion(P.shownUnion, s.union, s.collapsed); P.shownUnion = s.union; }
+  document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{
+    const v=b.dataset.v; P.my[s.r]=v; send({t:'vote',id:P.id,r:s.r,v}); P.sig=''; renderPlayer();
+  });
+}
+
+landing();
+</script>
+</body>
+</html>
